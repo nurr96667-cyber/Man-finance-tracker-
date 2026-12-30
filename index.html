@@ -1,0 +1,699 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101c35">
+<meta name="description" content="Aplikasi pencatat keuangan selama PKL">
+<link rel="manifest" href="./manifest.json">
+<title>PKL Finance Tracker</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#f3f5f9;color:#18243a;
+ font-family:Arial,sans-serif;padding-bottom:85px
+}
+header{
+ background:#101c35;color:white;padding:22px 18px 25px;
+ border-radius:0 0 24px 24px
+}
+header small{color:#b9c5dc}
+header h2{margin:8px 0 3px}
+.container{padding:16px}
+.card{
+ background:white;border-radius:17px;padding:17px;
+ margin-bottom:13px;box-shadow:0 3px 15px #17243a0b
+}
+.balance{
+ background:linear-gradient(135deg,#172c50,#315a91);
+ color:white
+}
+.balance h1{font-size:29px;margin:12px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.stat{background:white;border-radius:15px;padding:14px}
+.stat small{color:#788398}
+.stat strong{
+ display:block;margin-top:8px;font-size:17px;
+ overflow-wrap:anywhere
+}
+h3{margin:8px 0 14px}
+button,input,select,textarea{font:inherit}
+button{
+ border:0;border-radius:10px;padding:12px;
+ background:#244b80;color:white;cursor:pointer
+}
+input,select,textarea{
+ width:100%;padding:12px;border:1px solid #dce2eb;
+ border-radius:10px;margin:6px 0 13px;
+ background:white;color:#18243a
+}
+label{font-size:13px;font-weight:bold;color:#4c5870}
+.nav{
+ position:fixed;bottom:0;left:0;right:0;
+ background:white;display:flex;justify-content:space-around;
+ padding:10px 3px calc(10px + env(safe-area-inset-bottom));
+ box-shadow:0 -3px 15px #00000010
+}
+.nav button{
+ background:white;color:#758197;padding:7px 5px;
+ font-size:11px;flex:1
+}
+.nav button.active{color:#24518a;font-weight:bold}
+.nav span{display:block;font-size:19px;margin-bottom:3px}
+.page{display:none}
+.page.active{display:block}
+.row{
+ display:flex;justify-content:space-between;
+ gap:8px;align-items:center
+}
+.muted{color:#8490a3;font-size:12px}
+.green{color:#15956b}
+.red{color:#d34c59}
+.item{border-bottom:1px solid #edf0f4;padding:12px 0}
+.item:last-child{border:0}
+.full{width:100%}
+.secondary{background:#e9eff8;color:#244b80}
+.danger{background:#fff0f0;color:#c23c48}
+.empty{text-align:center;color:#8994a5;padding:22px}
+.progress{
+ height:8px;background:#e8edf4;border-radius:20px;
+ overflow:hidden;margin-top:8px
+}
+.progress div{height:100%;background:#397ac0}
+.warning{color:#c47a18;font-size:12px}
+</style>
+</head>
+
+<body>
+
+<header>
+ <small>APLIKASI KEUANGAN PKL</small>
+ <h2>PKL Finance Tracker</h2>
+ <small id="today"></small>
+</header>
+
+<main class="container">
+
+<!-- HOME -->
+<section id="home" class="page active">
+ <div class="card balance">
+  <small>Sisa anggaran bulan ini</small>
+  <h1 id="remaining">Rp0</h1>
+  <div class="row">
+   <small id="budgetText">Anggaran Rp0</small>
+   <small id="monthText"></small>
+  </div>
+ </div>
+
+ <div class="grid">
+  <div class="stat">
+   <small>Pemasukan</small>
+   <strong class="green" id="income">Rp0</strong>
+  </div>
+  <div class="stat">
+   <small>Pengeluaran</small>
+   <strong class="red" id="expense">Rp0</strong>
+  </div>
+  <div class="stat">
+   <small>Tabungan bersih</small>
+   <strong id="saving">Rp0</strong>
+  </div>
+  <div class="stat">
+   <small>Jumlah transaksi</small>
+   <strong id="count">0</strong>
+  </div>
+ </div>
+
+ <div class="card" style="margin-top:14px">
+  <h3>Transaksi terbaru</h3>
+  <div id="recent"></div>
+ </div>
+</section>
+
+<!-- ANGGARAN -->
+<section id="budget" class="page">
+ <div class="card">
+  <h3>Anggaran bulanan</h3>
+  <label>Pilih bulan</label>
+  <input id="budgetMonth" type="month">
+  <label>Nominal anggaran (Rp)</label>
+  <input id="budgetInput" type="number" min="0"
+   placeholder="Masukkan nominal anggaran">
+  <button class="full" onclick="saveBudget()">
+   Simpan anggaran
+  </button>
+ </div>
+
+ <div class="card">
+  <h3>Penggunaan anggaran</h3>
+  <div id="budgetDetails"></div>
+ </div>
+
+ <div class="card">
+  <h3>Tambah kategori</h3>
+  <input id="newCategory" placeholder="Nama kategori baru">
+  <button class="full" onclick="addCategory()">
+   Tambah kategori
+  </button>
+ </div>
+</section>
+
+<!-- TAMBAH TRANSAKSI -->
+<section id="add" class="page">
+ <div class="card">
+  <h3>Tambah transaksi</h3>
+
+  <label>Tanggal</label>
+  <input id="date" type="date">
+
+  <label>Jenis transaksi</label>
+  <select id="type" onchange="updateCategories()">
+   <option value="expense">Pengeluaran</option>
+   <option value="income">Pemasukan</option>
+   <option value="deposit">Menabung</option>
+   <option value="withdraw">Penarikan tabungan</option>
+  </select>
+
+  <label>Kategori</label>
+  <select id="category"></select>
+
+  <label>Nominal (Rp)</label>
+  <input id="amount" type="number" min="1"
+   placeholder="Contoh: 15000">
+
+  <label>Catatan</label>
+  <textarea id="note" placeholder="Keterangan transaksi"></textarea>
+
+  <button class="full" onclick="addTransaction()">
+   Simpan transaksi
+  </button>
+ </div>
+</section>
+
+<!-- LAPORAN -->
+<section id="report" class="page">
+ <div class="card">
+  <h3>Laporan keuangan</h3>
+  <label>Pilih bulan</label>
+  <input id="reportMonth" type="month" onchange="render()">
+  <div id="reportData"></div>
+ </div>
+
+ <div class="card">
+  <h3>Rekap kategori pengeluaran</h3>
+  <div id="categoryReport"></div>
+ </div>
+</section>
+
+<!-- LAINNYA -->
+<section id="more" class="page">
+ <div class="card">
+  <h3>Riwayat transaksi</h3>
+  <div id="history"></div>
+ </div>
+
+ <div class="card">
+  <h3>Periode PKL</h3>
+  <label>Tanggal mulai</label>
+  <input id="startDate" type="date">
+  <label>Tanggal selesai</label>
+  <input id="endDate" type="date">
+  <button class="full" onclick="savePeriod()">
+   Simpan periode
+  </button>
+ </div>
+
+ <div class="card">
+  <h3>Backup data</h3>
+  <button class="full" onclick="backup()">
+   Unduh backup JSON
+  </button>
+
+  <label style="display:block;margin-top:15px">
+   Pulihkan data dari backup
+  </label>
+  <input type="file" id="restoreFile" accept=".json,application/json">
+  <button class="full secondary" onclick="restore()">
+   Pulihkan backup
+  </button>
+ </div>
+
+ <div class="card">
+  <h3>Pengaturan data</h3>
+  <button class="full danger" onclick="clearData()">
+   Hapus seluruh data
+  </button>
+  <p class="muted">
+   Buat backup sebelum menghapus data.
+  </p>
+ </div>
+</section>
+
+</main>
+
+<!-- NAVIGASI -->
+<nav class="nav">
+ <button class="active" onclick="showPage('home',this)">
+  <span>⌂</span>Home
+ </button>
+ <button onclick="showPage('budget',this)">
+  <span>▤</span>Anggaran
+ </button>
+ <button onclick="showPage('add',this)">
+  <span>＋</span>Tambah
+ </button>
+ <button onclick="showPage('report',this)">
+  <span>▥</span>Laporan
+ </button>
+ <button onclick="showPage('more',this)">
+  <span>☰</span>Lainnya
+ </button>
+</nav>
+
+<script>
+const KEY='pkl_finance_tracker_v1';
+
+const defaultCategories=[
+ 'Kos','Listrik','Air','Sampah','Makan',
+ 'Jajan','Transport','Dana darurat','Lainnya'
+];
+
+let data={
+ budget:{},
+ categories:[...defaultCategories],
+ transactions:[],
+ start:'',
+ end:''
+};
+
+function load(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(KEY));
+  if(saved)data={...data,...saved};
+ }catch(e){
+  console.error('Gagal membaca data:',e);
+ }
+}
+
+function persist(){
+ try{
+  localStorage.setItem(KEY,JSON.stringify(data));
+ }catch(e){
+  alert('Gagal menyimpan data. Periksa ruang penyimpanan.');
+ }
+}
+
+function rupiah(n){
+ return 'Rp'+Number(n||0).toLocaleString('id-ID');
+}
+
+function localDate(){
+ const d=new Date();
+ const y=d.getFullYear();
+ const m=String(d.getMonth()+1).padStart(2,'0');
+ const day=String(d.getDate()).padStart(2,'0');
+ return `${y}-${m}-${day}`;
+}
+
+function monthNow(){
+ return localDate().slice(0,7);
+}
+
+function selectedMonth(){
+ return document.getElementById('reportMonth').value||monthNow();
+}
+
+function transactionsMonth(m){
+ return data.transactions.filter(t=>t.date.startsWith(m));
+}
+
+function totals(list){
+ const sum=type=>list
+  .filter(t=>t.type===type)
+  .reduce((a,t)=>a+Number(t.amount),0);
+
+ return {
+  income:sum('income'),
+  expense:sum('expense'),
+  saving:sum('deposit')-sum('withdraw')
+ };
+}
+
+function escapeHTML(s){
+ return String(s).replace(/[&<>"']/g,c=>({
+  '&':'&amp;',
+  '<':'&lt;',
+  '>':'&gt;',
+  '"':'&quot;',
+  "'":'&#39;'
+ }[c]));
+}
+
+function showPage(id,btn){
+ document.querySelectorAll('.page')
+  .forEach(p=>p.classList.remove('active'));
+
+ document.getElementById(id).classList.add('active');
+
+ document.querySelectorAll('.nav button')
+  .forEach(b=>b.classList.remove('active'));
+
+ btn.classList.add('active');
+ render();
+}
+
+function updateCategories(){
+ const type=document.getElementById('type').value;
+
+ let list;
+
+ if(type==='expense')list=data.categories;
+ else if(type==='income')
+  list=['Pemasukan','Uang saku','Bonus','Lainnya'];
+ else if(type==='deposit')list=['Tabungan'];
+ else list=['Penarikan tabungan'];
+
+ document.getElementById('category').innerHTML=
+  list.map(c=>`<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join('');
+}
+
+function addTransaction(){
+ const date=document.getElementById('date').value;
+ const type=document.getElementById('type').value;
+ const category=document.getElementById('category').value;
+ const amount=Number(document.getElementById('amount').value);
+ const note=document.getElementById('note').value.trim();
+
+ if(!date||!Number.isFinite(amount)||amount<=0){
+  alert('Isi tanggal dan nominal yang benar.');
+  return;
+ }
+
+ const transaction={
+  id:Date.now(),
+  date,
+  type,
+  category,
+  amount,
+  note
+ };
+
+ data.transactions.push(transaction);
+ persist();
+
+ document.getElementById('amount').value='';
+ document.getElementById('note').value='';
+ document.getElementById('date').value=localDate();
+
+ alert('Transaksi berhasil disimpan.');
+
+ showPage('home',document.querySelector('.nav button'));
+}
+
+function saveBudget(){
+ const month=document.getElementById('budgetMonth').value;
+ const value=Number(document.getElementById('budgetInput').value);
+
+ if(!month||!Number.isFinite(value)||value<0){
+  alert('Isi bulan dan nominal anggaran dengan benar.');
+  return;
+ }
+
+ data.budget[month]=value;
+ persist();
+ render();
+ alert('Anggaran berhasil disimpan.');
+}
+
+function addCategory(){
+ const name=document.getElementById('newCategory').value.trim();
+
+ if(!name){
+  alert('Masukkan nama kategori.');
+  return;
+ }
+
+ if(data.categories.some(c=>c.toLowerCase()===name.toLowerCase())){
+  alert('Kategori sudah ada.');
+  return;
+ }
+
+ data.categories.push(name);
+ persist();
+
+ document.getElementById('newCategory').value='';
+ updateCategories();
+ render();
+}
+
+function savePeriod(){
+ data.start=document.getElementById('startDate').value;
+ data.end=document.getElementById('endDate').value;
+
+ if(data.start&&data.end&&data.end<data.start){
+  alert('Tanggal selesai tidak boleh sebelum tanggal mulai.');
+  return;
+ }
+
+ persist();
+ alert('Periode PKL berhasil disimpan.');
+}
+
+function removeTransaction(id){
+ if(!confirm('Hapus transaksi ini?'))return;
+
+ data.transactions=data.transactions.filter(t=>t.id!==id);
+ persist();
+ render();
+}
+
+function transactionHTML(t){
+ const names={
+  expense:'Pengeluaran',
+  income:'Pemasukan',
+  deposit:'Menabung',
+  withdraw:'Penarikan tabungan'
+ };
+
+ const sign=t.type==='expense'||t.type==='withdraw'?'-':'+';
+ const cls=sign==='-'?'red':'green';
+
+ return `
+ <div class="item">
+  <div class="row">
+   <strong>${escapeHTML(t.category)}</strong>
+   <strong class="${cls}">${sign}${rupiah(t.amount)}</strong>
+  </div>
+  <div class="row muted">
+   <span>${escapeHTML(t.date)} · ${names[t.type]||t.type}</span>
+   <button class="danger" onclick="removeTransaction(${Number(t.id)})">
+    Hapus
+   </button>
+  </div>
+  ${t.note?`<div class="muted">${escapeHTML(t.note)}</div>`:''}
+ </div>`;
+}
+
+function render(){
+ const m=monthNow();
+ const list=transactionsMonth(m);
+ const t=totals(list);
+ const budget=Number(data.budget[m]||0);
+
+ document.getElementById('today').textContent=
+  new Date().toLocaleDateString('id-ID',{
+   weekday:'long',
+   day:'numeric',
+   month:'long',
+   year:'numeric'
+  });
+
+ document.getElementById('monthText').textContent=
+  new Date().toLocaleDateString('id-ID',{
+   month:'long',
+   year:'numeric'
+  });
+
+ document.getElementById('remaining').textContent=
+  rupiah(budget-t.expense);
+
+ document.getElementById('budgetText').textContent=
+  'Anggaran '+rupiah(budget);
+
+ document.getElementById('income').textContent=rupiah(t.income);
+ document.getElementById('expense').textContent=rupiah(t.expense);
+ document.getElementById('saving').textContent=rupiah(t.saving);
+ document.getElementById('count').textContent=list.length;
+
+ document.getElementById('recent').innerHTML=
+  list.slice().reverse().slice(0,5).map(transactionHTML).join('')
+  ||'<div class="empty">Belum ada transaksi.</div>';
+
+ const bm=document.getElementById('budgetMonth').value||m;
+ const budgetValue=Number(data.budget[bm]||0);
+ const budgetList=transactionsMonth(bm);
+
+ document.getElementById('budgetInput').value=
+  data.budget[bm]??'';
+
+ document.getElementById('budgetDetails').innerHTML=
+  data.categories.map(c=>{
+   const spent=budgetList
+    .filter(x=>x.type==='expense'&&x.category===c)
+    .reduce((a,x)=>a+Number(x.amount),0);
+
+   const pct=budgetValue?
+    Math.round(spent/budgetValue*100):0;
+
+   return `
+   <div class="item">
+    <div class="row">
+     <strong>${escapeHTML(c)}</strong>
+     <span>${rupiah(spent)}</span>
+    </div>
+    <div class="progress">
+     <div style="width:${Math.min(100,pct)}%"></div>
+    </div>
+    <small class="muted">${pct}% dari anggaran total</small>
+   </div>`;
+  }).join('');
+
+ const rm=selectedMonth();
+ const rl=transactionsMonth(rm);
+ const rt=totals(rl);
+ const rb=Number(data.budget[rm]||0);
+
+ document.getElementById('reportData').innerHTML=`
+  <div class="item">Pemasukan
+   <strong class="green">${rupiah(rt.income)}</strong>
+  </div>
+  <div class="item">Pengeluaran
+   <strong class="red">${rupiah(rt.expense)}</strong>
+  </div>
+  <div class="item">Tabungan bersih
+   <strong>${rupiah(rt.saving)}</strong>
+  </div>
+  <div class="item">Anggaran
+   <strong>${rupiah(rb)}</strong>
+  </div>
+  <div class="item">Sisa anggaran
+   <strong>${rupiah(rb-rt.expense)}</strong>
+  </div>`;
+
+ document.getElementById('categoryReport').innerHTML=
+  data.categories.map(c=>{
+   const v=rl
+    .filter(x=>x.type==='expense'&&x.category===c)
+    .reduce((a,x)=>a+Number(x.amount),0);
+
+   return v?`
+    <div class="item row">
+     <span>${escapeHTML(c)}</span>
+     <strong>${rupiah(v)}</strong>
+    </div>`:'';
+  }).join('')
+  ||'<div class="empty">Belum ada pengeluaran.</div>';
+
+ document.getElementById('history').innerHTML=
+  data.transactions.slice().reverse().map(transactionHTML).join('')
+  ||'<div class="empty">Riwayat masih kosong.</div>';
+
+ document.getElementById('startDate').value=data.start||'';
+ document.getElementById('endDate').value=data.end||'';
+}
+
+function backup(){
+ const blob=new Blob(
+  [JSON.stringify(data,null,2)],
+  {type:'application/json'}
+ );
+
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');
+
+ a.href=url;
+ a.download='PKL_Finance_Backup.json';
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+function restore(){
+ const f=document.getElementById('restoreFile').files[0];
+
+ if(!f){
+  alert('Pilih file backup terlebih dahulu.');
+  return;
+ }
+
+ const reader=new FileReader();
+
+ reader.onload=()=>{
+  try{
+   const restored=JSON.parse(reader.result);
+
+   if(!Array.isArray(restored.transactions)||
+      !Array.isArray(restored.categories)||
+      typeof restored.budget!=='object'){
+    throw Error('Format backup salah');
+   }
+
+   if(!confirm('Ganti data saat ini dengan backup?'))return;
+
+   data=restored;
+   persist();
+   updateCategories();
+   render();
+
+   alert('Backup berhasil dipulihkan.');
+  }catch(e){
+   alert('File backup tidak valid.');
+  }
+ };
+
+ reader.readAsText(f);
+}
+
+function clearData(){
+ if(!confirm('Hapus semua transaksi, anggaran, dan pengaturan?'))return;
+
+ localStorage.removeItem(KEY);
+
+ data={
+  budget:{},
+  categories:[...defaultCategories],
+  transactions:[],
+  start:'',
+  end:''
+ };
+
+ updateCategories();
+ render();
+ alert('Data sudah direset.');
+}
+
+load();
+
+document.getElementById('date').value=localDate();
+document.getElementById('reportMonth').value=monthNow();
+document.getElementById('budgetMonth').value=monthNow();
+
+updateCategories();
+render();
+
+/* PWA SERVICE WORKER */
+if('serviceWorker' in navigator){
+ window.addEventListener('load',()=>{
+  navigator.serviceWorker.register('./sw.js')
+   .then(()=>console.log('Service Worker aktif'))
+   .catch(error=>console.error('Service Worker gagal:',error));
+ });
+}
+</script>
+
+</body>
+</html>
